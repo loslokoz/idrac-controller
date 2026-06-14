@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import ServiceManagement
 
 /// App model: holds connection settings and power state, and runs actions.
 @MainActor
@@ -14,6 +15,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var previewImage: NSImage?
     @Published private(set) var previewMessage: String?
 
+    /// Whether the app is registered to launch at login.
+    @Published var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled {
+        didSet { updateLaunchAtLogin(launchAtLogin) }
+    }
+
     private var client: IDRACClient {
         IDRACClient(host: host, username: username, password: password)
     }
@@ -24,6 +30,25 @@ final class AppModel: ObservableObject {
 
     func savePassword() {
         Keychain.savePassword(password)
+    }
+
+    /// Registers or unregisters the app as a login item.
+    private func updateLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                if SMAppService.mainApp.status != .enabled {
+                    try SMAppService.mainApp.register()
+                }
+            } else {
+                if SMAppService.mainApp.status == .enabled {
+                    try SMAppService.mainApp.unregister()
+                }
+            }
+        } catch {
+            statusMessage = "Login item error: \(error.localizedDescription)"
+            // Reflect the real state if the change failed.
+            launchAtLogin = SMAppService.mainApp.status == .enabled
+        }
     }
 
     /// Refreshes the server's power state.
@@ -75,6 +100,11 @@ final class AppModel: ObservableObject {
     /// Hard power-off of the server (cuts the power).
     func forceOff() async {
         await performAction(.forceOff, pending: "Powering off…")
+    }
+
+    /// Graceful shutdown — sends an ACPI shutdown signal to the OS.
+    func shutdown() async {
+        await performAction(.gracefulShutdown, pending: "Shutting down…")
     }
 
     private func performAction(_ type: ResetType, pending: String) async {

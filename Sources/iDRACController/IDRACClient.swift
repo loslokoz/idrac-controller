@@ -19,6 +19,7 @@ enum PowerState: String {
 enum ResetType: String {
     case on = "On"
     case forceOff = "ForceOff"
+    case gracefulShutdown = "GracefulShutdown"
 }
 
 enum IDRACError: LocalizedError {
