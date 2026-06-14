@@ -59,7 +59,6 @@ final class AppModel: ObservableObject {
             return
         }
         isBusy = true
-        defer { isBusy = false }
         do {
             powerState = try await client.fetchPowerState()
             statusMessage = "State: \(powerState.label)"
@@ -67,6 +66,9 @@ final class AppModel: ObservableObject {
             powerState = .unknown
             statusMessage = error.localizedDescription
         }
+        // Unblock the buttons as soon as the power state is known; the screen
+        // preview is best-effort and can keep loading in the background.
+        isBusy = false
         await refreshPreview()
     }
 
